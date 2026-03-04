@@ -1,0 +1,34 @@
+# Example: directives like "darker" will shift key to minor
+global:
+  tempo: 100
+  time_signature: "4/4"
+  key: "C:maj"
+  bars: 16
+  swing: 0.05
+  quantize: "1/16"
+  form:
+    - {name: "Verse", bars: 8}
+    - {name: "Chorus", bars: 8}
+
+chords:
+  mode: "manual"
+  progression:
+    - "C:min"
+    - "Ab:maj"
+    - "Eb:maj"
+    - "G:maj"
+
+instruments:
+  drums:
+    enabled: true
+    temperature: 0.9
+  bass:
+    enabled: true
+    range: ["E1", "C3"]
+  harmony:
+    enabled: true
+    voicing: "block"
+  melody:
+    enabled: true
+    temperature: 1.1
+    range: ["G4", "A5"]

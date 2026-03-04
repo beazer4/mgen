@@ -1,0 +1,29 @@
+global:
+  tempo: 120
+  time_signature: "4/4"
+  key: "C:maj"
+  bars: 8
+  swing: 0.0
+  quantize: "1/16"
+  form:
+    - {name: "A", bars: 8}
+
+chords:
+  mode: "manual"
+  progression: ["C:maj", "Am:min", "F:maj", "G:maj"]
+
+instruments:
+  drums:
+    enabled: true
+    temperature: 1.0
+  bass:
+    enabled: true
+    temperature: 1.0
+    range: ["E1", "C3"]
+  harmony:
+    enabled: true
+    voicing: "block"
+  melody:
+    enabled: true
+    temperature: 1.0
+    range: ["C4", "A5"]

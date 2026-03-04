@@ -1,0 +1,52 @@
+global:
+  tempo: 110
+  time_signature: "4/4"
+  key: "C:maj"
+  bars: 16
+  swing: 0.1
+  quantize: "1/16"
+  form:
+    - {name: "Verse", bars: 8}
+    - {name: "Chorus", bars: 8}
+
+chords:
+  # Let the chord generator pick from a curated set of very common
+  # Roman‑numeral progressions, mapped into whatever key you choose above.
+  mode: "roman_list"
+  roman_progressions:
+    # 1) I–V–vi–IV  (Axis progression)
+    - ["I", "V", "vi", "IV"]
+    # 2) I–vi–IV–V  (’50s progression)
+    - ["I", "vi", "IV", "V"]
+    # 3) vi–IV–I–V
+    - ["vi", "IV", "I", "V"]
+    # 4) I–IV–V–IV
+    - ["I", "IV", "V", "IV"]
+    # 5) I–IV–I–V
+    - ["I", "IV", "I", "V"]
+    # 6) I–V–IV–V
+    - ["I", "V", "IV", "V"]
+    # 7) ii–V–I–I  (jazz / pop cadence)
+    - ["ii", "V", "I", "I"]
+    # 8) IV–V–vi–iii
+    - ["IV", "V", "vi", "iii"]
+    # 9) I–V–ii–IV
+    - ["I", "V", "ii", "IV"]
+    # 10) I–iii–vi–IV
+    - ["I", "iii", "vi", "IV"]
+
+instruments:
+  drums:
+    enabled: true
+    temperature: 1.0
+  bass:
+    enabled: true
+    temperature: 1.0
+    range: ["E1", "C3"]
+  harmony:
+    enabled: true
+    voicing: "spread"
+  melody:
+    enabled: true
+    temperature: 1.2
+    range: ["G4", "B5"]

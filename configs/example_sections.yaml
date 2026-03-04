@@ -1,0 +1,41 @@
+# Example: section overrides (use in app Section overrides or add sections in YAML)
+global:
+  tempo: 120
+  time_signature: "4/4"
+  key: "G:maj"
+  bars: 16
+  swing: 0.0
+  quantize: "1/16"
+  form:
+    - {name: "Verse", bars: 8}
+    - {name: "Chorus", bars: 8}
+
+chords:
+  mode: "manual"
+  progression:
+    - "G:maj"
+    - "Em:min"
+    - "C:maj"
+    - "D:maj"
+
+instruments:
+  drums:
+    enabled: true
+    temperature: 1.0
+  bass:
+    enabled: true
+    range: ["E1", "C3"]
+  harmony:
+    enabled: true
+    voicing: "spread"
+  melody:
+    enabled: true
+    temperature: 1.0
+    range: ["G4", "B5"]
+
+# Optional: section-level overrides (density, etc.)
+sections:
+  Verse:
+    density: 0.7
+  Chorus:
+    density: 1.1
