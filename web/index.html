@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>IIMGen – Web Song Generator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #050711;
+        --bg-alt: #0b0f1f;
+        --card: #111727;
+        --accent: #4f8cff;
+        --accent-soft: rgba(79, 140, 255, 0.12);
+        --border: #252b3d;
+        --text: #f5f7ff;
+        --muted: #9aa2c3;
+        --danger: #ff5c7a;
+        --radius-lg: 16px;
+        --radius-md: 10px;
+        --shadow-soft: 0 18px 45px rgba(0, 0, 0, 0.6);
+        --shadow-subtle: 0 0 0 1px rgba(255, 255, 255, 0.03);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+          "Inter", sans-serif;
+        background: radial-gradient(circle at top, #1a2340 0, #050711 55%);
+        color: var(--text);
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        padding: 32px 16px;
+      }
+
+      .shell {
+        width: 100%;
+        max-width: 1080px;
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 24px;
+      }
+
+      @media (max-width: 840px) {
+        body {
+          padding-top: 18px;
+        }
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .panel {
+        background: radial-gradient(circle at top left, #1a2040 0, #090d1a 45%)
+          border-box;
+        border-radius: var(--radius-lg);
+        padding: 20px 20px 18px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        box-shadow: var(--shadow-soft), var(--shadow-subtle);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .panel::before {
+        content: "";
+        position: absolute;
+        inset: -30%;
+        background:
+          radial-gradient(circle at 0% 0%, rgba(79, 140, 255, 0.16), transparent 55%),
+          radial-gradient(circle at 120% 20%, rgba(172, 113, 255, 0.16), transparent 55%);
+        opacity: 0.35;
+        pointer-events: none;
+        mix-blend-mode: screen;
+      }
+
+      .panel-inner {
+        position: relative;
+        z-index: 1;
+      }
+
+      h1 {
+        font-size: 1.4rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        margin: 0 0 4px;
+      }
+
+      .subtitle {
+        margin: 0 0 16px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      .badge-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .badge {
+        font-size: 0.72rem;
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: linear-gradient(135deg, rgba(79, 140, 255, 0.26), rgba(79, 140, 255, 0));
+        color: #e6edff;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .badge.subtle {
+        background: rgba(10, 14, 30, 0.9);
+        border-style: dashed;
+        color: var(--muted);
+      }
+
+      form {
+        margin-top: 6px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px 14px;
+        align-items: flex-end;
+      }
+
+      @media (max-width: 720px) {
+        form {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 520px) {
+        form {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .key-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .key-root-select {
+        min-width: 112px;
+      }
+
+      .key-toggle {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(3, 7, 20, 0.92);
+        gap: 3px;
+        box-shadow:
+          0 12px 26px rgba(0, 0, 0, 0.38),
+          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      }
+
+      .key-toggle-btn {
+        border: none;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        background: transparent;
+        color: rgba(245, 247, 255, 0.72);
+        cursor: pointer;
+        transition:
+          background 120ms ease,
+          color 120ms ease,
+          transform 80ms ease;
+      }
+
+      .key-toggle-btn:hover {
+        color: rgba(245, 247, 255, 0.92);
+      }
+
+      .key-toggle-btn.active {
+        background: radial-gradient(circle at 20% 0%, #7ba4ff 0, #4f8cff 60%, #3355ff 100%);
+        color: #050711;
+        box-shadow:
+          0 10px 20px rgba(28, 84, 255, 0.45),
+          0 0 0 1px rgba(255, 255, 255, 0.1);
+      }
+
+      .key-toggle-btn:active {
+        transform: translateY(1px);
+      }
+
+      label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+
+      input[type="number"],
+      input[type="text"],
+      select {
+        appearance: none;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: rgba(3, 7, 20, 0.9);
+        color: var(--text);
+        padding: 8px 10px;
+        font: inherit;
+        outline: none;
+        box-shadow: 0 0 0 1px rgba(79, 140, 255, 0);
+        transition:
+          border-color 120ms ease,
+          box-shadow 120ms ease,
+          background 120ms ease,
+          transform 80ms ease;
+      }
+
+      input[type="number"]:focus,
+      input[type="text"]:focus,
+      select:focus {
+        border-color: rgba(79, 140, 255, 0.8);
+        box-shadow: 0 0 0 1px rgba(79, 140, 255, 0.6);
+        background: rgba(6, 11, 28, 0.95);
+      }
+
+      select {
+        cursor: pointer;
+        padding-right: 34px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24'%3E%3Cpath fill='rgba(245,247,255,0.75)' d='M7 10l5 5l5-5z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+        background-size: 18px 18px;
+      }
+
+      /* Make the root select + toggle feel like one control */
+      .key-root-select,
+      .key-toggle {
+        min-height: 38px;
+      }
+
+      .key-root-select {
+        box-shadow:
+          0 12px 26px rgba(0, 0, 0, 0.38),
+          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      }
+
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        opacity: 1;
+      }
+
+      button.primary {
+        border-radius: 999px;
+        border: none;
+        background: radial-gradient(circle at 0% 0%, #7ba4ff 0, #4f8cff 35%, #3355ff 100%);
+        color: #050711;
+        padding: 10px 18px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-shadow:
+          0 14px 30px rgba(28, 84, 255, 0.55),
+          0 0 0 1px rgba(255, 255, 255, 0.09);
+        transform: translateY(0);
+        transition:
+          transform 90ms ease-out,
+          box-shadow 90ms ease-out,
+          filter 90ms ease-out,
+          background 90ms ease-out;
+      }
+
+      button.primary:hover {
+        transform: translateY(-1px);
+        box-shadow:
+          0 20px 40px rgba(28, 84, 255, 0.75),
+          0 0 0 1px rgba(255, 255, 255, 0.12);
+        filter: brightness(1.04);
+      }
+
+      button.primary:active {
+        transform: translateY(0);
+        box-shadow:
+          0 10px 24px rgba(28, 84, 255, 0.6),
+          0 0 0 1px rgba(255, 255, 255, 0.12);
+      }
+
+      button.primary[disabled] {
+        opacity: 0.65;
+        cursor: default;
+        box-shadow: none;
+        transform: none;
+      }
+
+      .status-row {
+        margin-top: 14px;
+        min-height: 20px;
+        font-size: 0.8rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--muted);
+      }
+
+      .status-dot.live {
+        background: #4fef9f;
+        box-shadow: 0 0 0 4px rgba(79, 239, 159, 0.3);
+      }
+
+      .status-dot.error {
+        background: var(--danger);
+        box-shadow: 0 0 0 4px rgba(255, 92, 122, 0.3);
+      }
+
+      .status-label {
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        font-weight: 600;
+        font-size: 0.7rem;
+      }
+
+      .status-text {
+        color: var(--muted);
+      }
+
+      .status-text strong {
+        color: #fefbff;
+      }
+
+      .secondary-panel-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        margin: 0 0 10px;
+      }
+
+      .runs-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-height: 420px;
+        overflow: auto;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        background: radial-gradient(circle at top left, #191f36, #070915 60%);
+      }
+
+      .run-item {
+        padding: 10px 12px 9px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr);
+        align-items: flex-start;
+        gap: 6px 12px;
+      }
+
+      .run-item:last-child {
+        border-bottom: none;
+      }
+
+      .run-id {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+          Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+        word-break: break-all;
+      }
+
+      .run-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(7, 210, 130, 0.16);
+        color: #a9fbd5;
+        font-size: 0.68rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .run-main-link {
+        font-size: 0.8rem;
+        color: #dbe5ff;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        background: rgba(17, 26, 52, 0.8);
+        border: 1px solid rgba(79, 140, 255, 0.45);
+      }
+
+      .run-main-link:hover {
+        background: rgba(26, 40, 80, 0.95);
+      }
+
+      .run-main-link span.icon {
+        font-size: 0.9em;
+        opacity: 0.85;
+      }
+
+      .stem-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .stem-chip {
+        font-size: 0.7rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        background: rgba(9, 14, 30, 0.9);
+        color: var(--muted);
+        text-decoration: none;
+      }
+
+      .stem-chip:hover {
+        border-color: rgba(79, 140, 255, 0.7);
+        color: #e2e8ff;
+      }
+
+      .empty-state {
+        font-size: 0.82rem;
+        color: var(--muted);
+        padding: 12px 2px 4px;
+      }
+
+      .footer-note {
+        margin-top: 10px;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <section class="panel">
+        <div class="panel-inner">
+          <h1>Instrument‑Independent Music Generator</h1>
+          <p class="subtitle">
+            Spin up a fresh MIDI idea from your browser using the same engine
+            that powers your CLI session.
+          </p>
+          <div class="badge-row">
+            <span class="badge">New session</span>
+            <span class="badge subtle">Generates server‑side · downloads only</span>
+          </div>
+
+          <form id="generate-form">
+            <div class="field">
+              <label for="name">Song name</label>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                value=""
+                spellcheck="false"
+                autocomplete="off"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="tempo">Tempo (BPM)</label>
+              <input
+                id="tempo"
+                name="tempo"
+                type="number"
+                min="40"
+                max="260"
+                value="120"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="key">Key</label>
+              <div class="key-row">
+                <select
+                  id="key-root"
+                  name="key-root"
+                  class="key-root-select"
+                >
+                  <option value="C" selected>C</option>
+                  <option value="C#">C# / Db</option>
+                  <option value="D">D</option>
+                  <option value="D#">D# / Eb</option>
+                  <option value="E">E</option>
+                  <option value="F">F</option>
+                  <option value="F#">F# / Gb</option>
+                  <option value="G">G</option>
+                  <option value="G#">G# / Ab</option>
+                  <option value="A">A</option>
+                  <option value="A#">A# / Bb</option>
+                  <option value="B">B</option>
+                </select>
+                <div class="key-toggle" aria-label="Major / minor">
+                  <button
+                    type="button"
+                    class="key-toggle-btn active"
+                    data-quality="maj"
+                  >
+                    Major
+                  </button>
+                  <button
+                    type="button"
+                    class="key-toggle-btn"
+                    data-quality="min"
+                  >
+                    Minor
+                  </button>
+                  <input type="hidden" id="key-quality" name="key-quality" value="maj" />
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="bars">Bars</label>
+              <input
+                id="bars"
+                name="bars"
+                type="number"
+                min="1"
+                max="256"
+                value="16"
+                required
+              />
+            </div>
+            <div class="field">
+              <button class="primary" type="submit" id="generate-btn">
+                <span>Create song (v1)</span>
+                <span aria-hidden="true">↻</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="status-row" id="status-row">
+            <span class="status-dot" id="status-dot"></span>
+            <span class="status-label" id="status-label">Idle</span>
+            <span class="status-text" id="status-text">
+              Name your song, then hit <strong>Create song (v1)</strong>.
+            </span>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <div class="badge-row" style="margin: 0 0 10px;">
+              <span class="badge">Regenerate</span>
+              <span class="badge subtle">creates v2, v3, …</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+              <button class="primary" type="button" id="regen-melody" style="padding:8px 14px; font-size:0.82rem;">Melody</button>
+              <button class="primary" type="button" id="regen-drums" style="padding:8px 14px; font-size:0.82rem;">Drums</button>
+              <button class="primary" type="button" id="regen-bass" style="padding:8px 14px; font-size:0.82rem;">Bass</button>
+              <button class="primary" type="button" id="regen-melody-drums" style="padding:8px 14px; font-size:0.82rem;">Melody+Drums</button>
+              <button class="primary" type="button" id="regen-full" style="padding:8px 14px; font-size:0.82rem;">Full</button>
+            </div>
+            <p class="footer-note" style="margin-top:10px;">
+              Regeneration uses the <strong>current run</strong> as the base (like the CLI).
+              Partial regenerations write only the selected stems.
+            </p>
+          </div>
+
+          <p class="footer-note">
+            MIDI files are generated on the server. You can drop them straight into
+            your DAW. Playback in the browser can be added later.
+          </p>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-inner">
+          <p class="secondary-panel-title">Recent songs</p>
+          <ul class="runs-list" id="runs-list">
+            <li class="empty-state">No runs yet. Your first generation will appear here.</li>
+          </ul>
+          <p class="footer-note">
+            Each song is a named session. Inside it you’ll see versions <strong>v1, v2, v3…</strong>
+            just like the interactive terminal flow.
+          </p>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      const form = document.getElementById("generate-form");
+      const generateBtn = document.getElementById("generate-btn");
+      const statusDot = document.getElementById("status-dot");
+      const statusLabel = document.getElementById("status-label");
+      const statusText = document.getElementById("status-text");
+      const runsList = document.getElementById("runs-list");
+      const regenButtons = {
+        melody: document.getElementById("regen-melody"),
+        drums: document.getElementById("regen-drums"),
+        bass: document.getElementById("regen-bass"),
+        melodyDrums: document.getElementById("regen-melody-drums"),
+        full: document.getElementById("regen-full"),
+      };
+
+      let currentSessionId = null;
+      let currentRunId = null;
+      const keyToggleButtons = Array.from(document.querySelectorAll(".key-toggle-btn"));
+      const keyQualityInput = document.getElementById("key-quality");
+
+      keyToggleButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          keyToggleButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          keyQualityInput.value = btn.dataset.quality || "maj";
+        });
+      });
+
+      function setStatus(kind, label, text) {
+        statusDot.classList.remove("live", "error");
+        if (kind === "live") statusDot.classList.add("live");
+        if (kind === "error") statusDot.classList.add("error");
+        statusLabel.textContent = label;
+        statusText.innerHTML = text;
+      }
+
+      function setRegenEnabled(enabled) {
+        for (const btn of Object.values(regenButtons)) {
+          btn.disabled = !enabled;
+        }
+      }
+
+      async function fetchRuns() {
+        try {
+          const res = await fetch("/api/sessions");
+          if (!res.ok) throw new Error("Failed to load runs");
+          const data = await res.json();
+          renderRuns(data);
+        } catch (err) {
+          // Keep existing list; just show a subtle error state
+          console.error(err);
+        }
+      }
+
+      function renderRuns(sessions) {
+        runsList.innerHTML = "";
+        if (!sessions || sessions.length === 0) {
+          const li = document.createElement("li");
+          li.className = "empty-state";
+          li.textContent = "No runs yet. Your first generation will appear here.";
+          runsList.appendChild(li);
+          return;
+        }
+
+        for (const session of sessions) {
+          const li = document.createElement("li");
+          li.className = "run-item";
+
+          const left = document.createElement("div");
+          const id = document.createElement("div");
+          id.className = "run-id";
+          id.textContent = session.session_id;
+          const chip = document.createElement("div");
+          chip.className = "run-tag";
+          chip.innerHTML = `<span>${(session.name || "Song").slice(0, 20)}</span><span style="font-size:10px;">●</span>`;
+          left.appendChild(chip);
+          left.appendChild(id);
+
+          const right = document.createElement("div");
+          const runs = Array.isArray(session.runs) ? session.runs : [];
+          const latest = runs.length ? runs[0] : null; // backend sorts desc (vN first)
+
+          const useBtn = document.createElement("a");
+          useBtn.href = "#";
+          useBtn.className = "run-main-link";
+          useBtn.innerHTML = '<span class="icon">◎</span><span>Use this song</span>';
+          useBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            currentSessionId = session.session_id;
+            currentRunId = session.current_run_id || (latest ? latest.run_id : null);
+            setRegenEnabled(Boolean(currentSessionId && currentRunId));
+            setStatus(
+              "live",
+              "Selected",
+              `Selected <strong>${session.name}</strong> · base run <strong>${currentRunId || "?"}</strong>.`
+            );
+          });
+
+          right.appendChild(useBtn);
+
+          // Show version downloads (v1, v2, ...) so you can grab regenerated stems.
+          // For partial regenerations, song_midi_url can be null — stems are still downloadable.
+          if (runs.length) {
+            const versionsWrap = document.createElement("div");
+            versionsWrap.style.marginTop = "10px";
+            versionsWrap.style.display = "grid";
+            versionsWrap.style.gap = "8px";
+
+            for (const run of runs) {
+              const row = document.createElement("div");
+              row.style.display = "grid";
+              row.style.gridTemplateColumns = "auto 1fr";
+              row.style.alignItems = "start";
+              row.style.gap = "8px 10px";
+
+              const vtag = document.createElement("div");
+              vtag.className = "stem-chip";
+              vtag.style.justifySelf = "start";
+              vtag.style.cursor = "default";
+              vtag.textContent = run.run_id;
+
+              const links = document.createElement("div");
+              links.className = "stem-chips";
+
+              if (run.song_midi_url) {
+                const song = document.createElement("a");
+                song.className = "stem-chip";
+                song.href = run.song_midi_url;
+                song.textContent = "song.mid";
+                song.download = "";
+                links.appendChild(song);
+              }
+
+              if (Array.isArray(run.stems) && run.stems.length) {
+                for (const stem of run.stems) {
+                  const a = document.createElement("a");
+                  a.className = "stem-chip";
+                  a.href = `/api/sessions/${encodeURIComponent(
+                    session.session_id
+                  )}/runs/${encodeURIComponent(run.run_id)}/stems/${encodeURIComponent(
+                    stem
+                  )}.mid`;
+                  a.textContent = `${stem}.mid`;
+                  a.download = "";
+                  links.appendChild(a);
+                }
+              }
+
+              row.appendChild(vtag);
+              row.appendChild(links);
+              versionsWrap.appendChild(row);
+            }
+
+            right.appendChild(versionsWrap);
+          }
+
+          li.appendChild(left);
+          li.appendChild(right);
+          runsList.appendChild(li);
+        }
+      }
+
+      async function doRegenerate(choice) {
+        if (!currentSessionId || !currentRunId) {
+          setStatus("error", "Error", "Select a song on the right (Use this song) before regenerating.");
+          return;
+        }
+        setRegenEnabled(false);
+        setStatus("live", "Regenerating", `Creating a new version from <strong>${currentRunId}</strong>…`);
+        try {
+          const res = await fetch(`/api/sessions/${encodeURIComponent(currentSessionId)}/regenerate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ base_run_id: currentRunId, choice }),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.detail || "Regeneration failed.");
+          }
+          const session = await res.json();
+          currentSessionId = session.session_id;
+          currentRunId = session.current_run_id;
+          setStatus("live", "Ready", `New version <strong>${currentRunId}</strong> created.`);
+          await fetchRuns();
+        } catch (err) {
+          console.error(err);
+          setStatus("error", "Error", String(err && err.message ? err.message : "Regeneration failed."));
+        } finally {
+          setRegenEnabled(Boolean(currentSessionId && currentRunId));
+        }
+      }
+
+      regenButtons.melody.addEventListener("click", () => doRegenerate("1"));
+      regenButtons.drums.addEventListener("click", () => doRegenerate("2"));
+      regenButtons.bass.addEventListener("click", () => doRegenerate("3"));
+      regenButtons.melodyDrums.addEventListener("click", () => doRegenerate("4"));
+      regenButtons.full.addEventListener("click", () => doRegenerate("5"));
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const name = String(formData.get("name") || "").trim();
+        const tempo = Number(formData.get("tempo"));
+        const keyRoot = String(formData.get("key-root") || "C").split(" ")[0]; // strip any " / Db" labels
+        const keyQuality = String(formData.get("key-quality") || "maj");
+        const key = `${keyRoot}:${keyQuality}`;
+        const bars = Number(formData.get("bars"));
+
+        if (!name) {
+          setStatus("error", "Error", "Please enter a song name.");
+          return;
+        }
+
+        generateBtn.disabled = true;
+        setRegenEnabled(false);
+        setStatus("live", "Generating", "Creating your song + version v1 on the server…");
+
+        try {
+          const res = await fetch("/api/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, tempo, key, bars }),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            const msg = data.detail || "Generation failed.";
+            throw new Error(msg);
+          }
+          const data = await res.json();
+          currentSessionId = data.session_id;
+          currentRunId = data.current_run_id;
+          setStatus(
+            "live",
+            "Ready",
+            `Song <strong>${data.name}</strong> created in <strong>${key}</strong>. Current version is <strong>${data.current_run_id}</strong>. Select it on the right to download, or regenerate above.`
+          );
+          await fetchRuns();
+        } catch (err) {
+          console.error(err);
+          setStatus(
+            "error",
+            "Error",
+            String(err && err.message ? err.message : "Generation failed.")
+          );
+        } finally {
+          generateBtn.disabled = false;
+          setRegenEnabled(Boolean(currentSessionId && currentRunId));
+        }
+      });
+
+      // Initial load
+      setRegenEnabled(false);
+      fetchRuns();
+    </script>
+  </body>
+</html>
+
