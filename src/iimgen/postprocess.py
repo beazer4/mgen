@@ -1,6 +1,6 @@
 """Post-processing utilities: quantization, swing, humanization, range constraints."""
 
-from typing import List, Tuple, Optional
+from typing import Dict, List, Tuple, Optional
 from .midi_utils import MIDITrack, pitch_to_midi
 from .plan import GlobalPlan
 from .config import Config
@@ -92,6 +92,110 @@ def limit_density(notes: List[Tuple[float, float, int, int]], max_per_beat: int 
     return sorted(result, key=lambda n: n[0])
 
 
+def _replace_notes_in_span(
+    notes: List[Tuple[float, float, int, int]],
+    span_start: float,
+    span_end: float,
+    replacement_notes: List[Tuple[float, float, int, int]],
+) -> List[Tuple[float, float, int, int]]:
+    """Replace notes in [span_start, span_end) and trim boundary overlaps."""
+    out: List[Tuple[float, float, int, int]] = []
+    for start, end, pitch, vel in notes:
+        # No overlap: keep as-is.
+        if end <= span_start or start >= span_end:
+            out.append((start, end, pitch, vel))
+            continue
+
+        # Keep left side if note crosses span start.
+        if start < span_start:
+            left_end = min(end, span_start)
+            if left_end > start:
+                out.append((start, left_end, pitch, vel))
+
+        # Keep right side if note crosses span end.
+        if end > span_end:
+            right_start = max(start, span_end)
+            if end > right_start:
+                out.append((right_start, end, pitch, vel))
+
+    out.extend(replacement_notes)
+    return sorted(out, key=lambda n: n[0])
+
+
+def _apply_soft_section_repeats(
+    notes: List[Tuple[float, float, int, int]],
+    plan: GlobalPlan,
+    quantize_ticks: float,
+    is_drum: bool,
+    min_pitch: Optional[int],
+    max_pitch: Optional[int],
+) -> List[Tuple[float, float, int, int]]:
+    """
+    For repeated section names, reuse the first occurrence's material with
+    slight variation (timing/velocity and subtle pitch movement for pitched parts).
+    """
+    if not plan.form:
+        return notes
+
+    beats_per_bar = plan.get_beats_per_bar()
+    first_occurrence: Dict[str, Tuple[float, float]] = {}
+    result = list(notes)
+
+    for section in plan.form:
+        sec_start = (section.start_bar - 1) * beats_per_bar
+        sec_end = section.end_bar * beats_per_bar
+        sec_len = sec_end - sec_start
+
+        if section.name not in first_occurrence:
+            first_occurrence[section.name] = (sec_start, sec_end)
+            continue
+
+        src_start, src_end = first_occurrence[section.name]
+        src_len = src_end - src_start
+        if abs(src_len - sec_len) > 1e-6:
+            # If lengths differ, skip repeating to avoid awkward truncation.
+            continue
+
+        src_notes = [n for n in result if n[0] < src_end and n[1] > src_start]
+        if not src_notes:
+            continue
+
+        varied: List[Tuple[float, float, int, int]] = []
+        for start, end, pitch, vel in src_notes:
+            rel_start = max(start, src_start) - src_start
+            rel_end = min(end, src_end) - src_start
+            duration = max(quantize_ticks, rel_end - rel_start)
+
+            # Keep section identity while adding small variation.
+            if random.random() < 0.1:
+                continue  # occasional dropped note
+
+            shift = random.choice([-1, 0, 0, 0, 1]) * quantize_ticks
+            new_rel_start = min(max(0.0, rel_start + shift), max(0.0, sec_len - quantize_ticks))
+            new_rel_end = min(sec_len, new_rel_start + duration)
+            if new_rel_end <= new_rel_start:
+                new_rel_end = min(sec_len, new_rel_start + quantize_ticks)
+            if new_rel_end <= new_rel_start:
+                continue
+
+            new_pitch = pitch
+            if not is_drum and random.random() < 0.35:
+                new_pitch += random.choice([-2, -1, 1, 2])
+                if min_pitch is not None:
+                    new_pitch = max(min_pitch, new_pitch)
+                if max_pitch is not None:
+                    new_pitch = min(max_pitch, new_pitch)
+
+            new_vel = max(45, min(120, vel + random.randint(-7, 7)))
+
+            varied.append((sec_start + new_rel_start, sec_start + new_rel_end, new_pitch, new_vel))
+
+        if varied:
+            result = _replace_notes_in_span(result, sec_start, sec_end, varied)
+
+    return result
+
+
 def postprocess_track(
     track: MIDITrack,
     plan: GlobalPlan,
@@ -161,6 +265,16 @@ def postprocess_track(
     
     # Limit density
     processed_notes = limit_density(processed_notes, max_per_beat=4)
+
+    # Soft-repeat repeated form sections (e.g. Verse/Chorus reappear with variation).
+    processed_notes = _apply_soft_section_repeats(
+        notes=processed_notes,
+        plan=plan,
+        quantize_ticks=quantize_ticks,
+        is_drum=track.is_drum,
+        min_pitch=min_pitch,
+        max_pitch=max_pitch,
+    )
     
     # Create new track
     new_track = MIDITrack(name=track.name, program=track.program, is_drum=track.is_drum)

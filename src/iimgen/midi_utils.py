@@ -1,5 +1,6 @@
 """MIDI utilities for reading/writing and conversion."""
 
+import json
 import pretty_midi
 import mido
 from typing import List, Tuple, Optional
@@ -80,6 +81,19 @@ def midi_to_pitch(midi_num: int) -> str:
     return f"{note_names[note_num]}{octave}"
 
 
+def tempo_from_run_plan(run_dir: Path) -> int:
+    """BPM from runs/<id>/plan.json when present (matches write_midi initial_tempo)."""
+    plan_path = run_dir / "plan.json"
+    if not plan_path.exists():
+        return 120
+    try:
+        with open(plan_path) as f:
+            data = json.load(f)
+        return int(data.get("tempo", 120))
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return 120
+
+
 def write_midi(tracks: List[MIDITrack], tempo: int, output_path: Path, ticks_per_beat: int = 480):
     """Write multiple tracks to a MIDI file."""
     midi = pretty_midi.PrettyMIDI(initial_tempo=tempo)
@@ -107,14 +121,24 @@ def write_midi(tracks: List[MIDITrack], tempo: int, output_path: Path, ticks_per
     midi.write(str(output_path))
 
 
-def read_midi(input_path: Path) -> Tuple[List[MIDITrack], int]:
-    """Read a MIDI file and return tracks and tempo."""
+def read_midi(input_path: Path, tempo_bpm: Optional[int] = None) -> Tuple[List[MIDITrack], int]:
+    """
+    Read a MIDI file and return tracks and tempo used for beat conversion.
+
+    If tempo_bpm is set, use it when converting seconds → beats. This must match
+    the tempo used to write the file (e.g. our write_midi). Otherwise
+    estimate_tempo() is used and is often wrong for short stems, which breaks
+    timing when re-writing or previewing.
+    """
     midi = pretty_midi.PrettyMIDI(str(input_path))
-    try:
-        tempo = int(midi.estimate_tempo())
-    except ValueError:
-        # Fewer than two notes (e.g. single harmony stem); use default
-        tempo = 120
+    if tempo_bpm is not None and tempo_bpm > 0:
+        tempo = int(tempo_bpm)
+    else:
+        try:
+            tempo = int(midi.estimate_tempo())
+        except ValueError:
+            # Fewer than two notes (e.g. single harmony stem); use default
+            tempo = 120
     tracks = []
     for instrument in midi.instruments:
         track = MIDITrack(
@@ -122,15 +146,15 @@ def read_midi(input_path: Path) -> Tuple[List[MIDITrack], int]:
             program=instrument.program,
             is_drum=instrument.is_drum
         )
-        
+
         for note in instrument.notes:
-            # Convert seconds back to beats
+            # Convert seconds back to beats at `tempo`
             start_beats = (note.start * tempo) / 60.0
             end_beats = (note.end * tempo) / 60.0
             track.add_note(start_beats, end_beats, note.pitch, note.velocity)
-        
+
         tracks.append(track)
-    
+
     return tracks, tempo
 
 

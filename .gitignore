@@ -21,6 +21,7 @@ dist/
 # Generated audio/MIDI output
 out*/
 runs/
+web_sessions/
 
 # Cache
 .mypy_cache/

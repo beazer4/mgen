@@ -455,6 +455,41 @@
         font-size: 0.75rem;
         color: var(--muted);
       }
+
+      .player-box {
+        margin-top: 14px;
+        margin-bottom: 40px;
+        padding: 12px 14px 14px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        background: radial-gradient(circle at top left, #1a2238, #070915 65%);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+        display: none;
+        overflow: hidden;
+        --midi-player-bg: transparent;
+        --midi-player-border: transparent;
+        --midi-player-button-color: #101526;
+        --midi-player-button-color-hover: #070b18;
+        --midi-player-icon-color: #f5f7ff;
+        --midi-player-track-color: rgba(7, 14, 35, 0.95);
+        --midi-player-track-fill-color: rgba(79, 140, 255, 0.7);
+        --midi-player-thumb-color: #f5f7ff;
+        --midi-player-thumb-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+      }
+
+      .player-heading {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--muted);
+        margin: 0 0 6px;
+      }
+
+      .player-caption {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin: 0 0 8px;
+      }
     </style>
   </head>
   <body>
@@ -564,6 +599,24 @@
             </span>
           </div>
 
+          <div class="player-box" id="inline-player">
+            <p class="player-heading">In‑browser preview</p>
+            <p class="player-caption" id="player-caption">
+              Select a song on the right and hit “Play” to audition without leaving your browser.
+            </p>
+            <midi-player
+              id="midi-player-main"
+              sound-font
+              visualizer="#midi-vis-main"
+              style="width: 100%; --background-color: transparent;"
+            ></midi-player>
+            <midi-visualizer
+              id="midi-vis-main"
+              type="piano-roll"
+              style="width: 100%; height: 110px; margin-top: 6px;"
+            ></midi-visualizer>
+          </div>
+
           <div style="margin-top: 14px;">
             <div class="badge-row" style="margin: 0 0 10px;">
               <span class="badge">Regenerate</span>
@@ -603,6 +656,7 @@
       </aside>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/combine/npm/tone@14.7.58,npm/@magenta/music@1.23.1/es6/core.js,npm/html-midi-player@1.5.0"></script>
     <script>
       const form = document.getElementById("generate-form");
       const generateBtn = document.getElementById("generate-btn");
@@ -622,6 +676,9 @@
       let currentRunId = null;
       const keyToggleButtons = Array.from(document.querySelectorAll(".key-toggle-btn"));
       const keyQualityInput = document.getElementById("key-quality");
+      const playerShell = document.getElementById("inline-player");
+      const playerCaption = document.getElementById("player-caption");
+      const midiPlayerEl = document.getElementById("midi-player-main");
 
       keyToggleButtons.forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -643,6 +700,20 @@
         for (const btn of Object.values(regenButtons)) {
           btn.disabled = !enabled;
         }
+      }
+
+      function playVersion(sessionId, runId) {
+        if (!midiPlayerEl || !playerShell) return;
+        const url = `/api/sessions/${encodeURIComponent(
+          sessionId
+        )}/runs/${encodeURIComponent(runId)}/song.mid`;
+        midiPlayerEl.setAttribute("src", url);
+        midiPlayerEl.setAttribute("autoplay", "true");
+        playerShell.style.display = "block";
+        if (playerCaption) {
+          playerCaption.innerHTML = `Previewing <strong>${sessionId}</strong> · <strong>${runId}</strong>.`;
+        }
+        setStatus("live", "Previewing", `Playing <strong>${sessionId}</strong> · <strong>${runId}</strong> in the browser player.`);
       }
 
       async function fetchRuns() {
@@ -733,7 +804,18 @@
                 song.href = run.song_midi_url;
                 song.textContent = "song.mid";
                 song.download = "";
+
+                const play = document.createElement("button");
+                play.type = "button";
+                play.className = "stem-chip";
+                play.style.borderStyle = "dashed";
+                play.textContent = "Play";
+                play.addEventListener("click", () =>
+                  playVersion(session.session_id, run.run_id)
+                );
+
                 links.appendChild(song);
+                links.appendChild(play);
               }
 
               if (Array.isArray(run.stems) && run.stems.length) {

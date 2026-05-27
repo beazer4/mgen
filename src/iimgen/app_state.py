@@ -1,11 +1,13 @@
 """Run management for the interactive app: list, create, load runs with stems and lock."""
 
 import json
+import re
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .midi_utils import MIDITrack, read_midi, write_midi
+from .midi_utils import MIDITrack, read_midi, write_midi, tempo_from_run_plan
 from .plan import GlobalPlan
 
 
@@ -17,9 +19,30 @@ def _ensure_runs_dir() -> Path:
     return RUNS_DIR
 
 
-def create_run_id() -> str:
-    """Return a new run id (short timestamp + uuid suffix)."""
-    import time
+def sanitize_run_folder_name(name: str) -> str:
+    """Turn a user-facing song title into a safe single path segment."""
+    n = (name or "").strip()
+    if not n:
+        return ""
+    n = re.sub(r"[^\w\-.]+", "_", n, flags=re.UNICODE)
+    n = re.sub(r"_+", "_", n).strip("._-")
+    return (n[:80] or "song")
+
+
+def create_run_id(song_name: Optional[str] = None) -> str:
+    """
+    Return a new run id (folder name under runs/).
+
+    If song_name is non-empty after strip, use a sanitized form; if that folder
+    already exists, append a short unique suffix.
+    Otherwise use timestamp_uuid.
+    """
+    base = sanitize_run_folder_name(song_name) if song_name else ""
+    root = _ensure_runs_dir()
+    if base:
+        if not (root / base).exists():
+            return base
+        return f"{base}_{uuid.uuid4().hex[:8]}"
     return f"{int(time.time())}_{uuid.uuid4().hex[:8]}"
 
 
@@ -29,12 +52,12 @@ def get_run_path(run_id: str) -> Path:
 
 
 def list_runs() -> List[str]:
-    """List run ids, newest first."""
+    """List run ids, newest first (by folder mtime)."""
     if not RUNS_DIR.exists():
         return []
-    dirs = [d.name for d in RUNS_DIR.iterdir() if d.is_dir()]
-    dirs.sort(reverse=True)  # assume run_id starts with timestamp
-    return dirs
+    dirs = [d for d in RUNS_DIR.iterdir() if d.is_dir()]
+    dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return [d.name for d in dirs]
 
 
 def run_exists(run_id: str) -> bool:
@@ -111,11 +134,11 @@ def load_stems(run_id: str) -> Tuple[Dict[str, MIDITrack], int]:
     if not stems_dir.exists():
         raise FileNotFoundError(f"No stems dir at {stems_dir}")
     out: Dict[str, MIDITrack] = {}
-    tempo = 120
+    root = get_run_path(run_id)
+    tempo = tempo_from_run_plan(root)
     for p in sorted(stems_dir.glob("*.mid")):
-        tracks, t = read_midi(p)
+        tracks, _ = read_midi(p, tempo_bpm=tempo)
         if tracks:
-            tempo = t
             name = p.stem.lower()
             out[name] = tracks[0]
     return out, tempo

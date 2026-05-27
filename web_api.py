@@ -32,7 +32,7 @@ from iimgen.config import Config  # type: ignore
 from iimgen.pipeline import generate_song  # type: ignore
 from iimgen.plan import GlobalPlan  # type: ignore
 from iimgen.postprocess import postprocess_track  # type: ignore
-from iimgen.midi_utils import write_midi, MIDITrack  # type: ignore
+from iimgen.midi_utils import write_midi, read_midi, MIDITrack  # type: ignore
 from iimgen.instruments import drums, bass, melody  # type: ignore
 
 
@@ -359,6 +359,29 @@ def regenerate(session_id: str, body: RegenerateRequest) -> SessionInfo:
             # Persist plan + lock so this run can be a future base.
             _save_json(new_root / "plan.json", plan.to_dict())
             _save_json(new_root / "lock.json", lock)
+
+            # Also write a combined song.mid so the web UI can audition
+            # this version as a full mix (base stems + regenerated ones).
+            all_tracks: Dict[str, MIDITrack] = {}
+
+            # Load base stems
+            base_stems_dir = base_root / "stems"
+            if base_stems_dir.exists():
+                for p in base_stems_dir.glob("*.mid"):
+                    tracks, _ = read_midi(p)
+                    if tracks:
+                        all_tracks[p.stem.lower()] = tracks[0]
+
+            # Override with any newly generated stems for this version
+            for name, tr in tracks_to_write:
+                all_tracks[name] = tr
+
+            ordered = ["harmony", "drums", "bass", "melody"]
+            track_list: List[MIDITrack] = [
+                all_tracks[n] for n in ordered if n in all_tracks
+            ]
+            if track_list:
+                write_midi(track_list, plan.tempo, new_root / "song.mid")
 
         elif body.choice == "5":
             lock = _load_lock(base_root)

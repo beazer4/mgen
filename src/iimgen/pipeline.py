@@ -52,6 +52,95 @@ def build_plan(
     return plan
 
 
+def generate_instrument_tracks(
+    plan: GlobalPlan,
+    config: Config,
+    device: str = "auto",
+    humanize: bool = False,
+    require_models: bool = False,
+    per_stem_seeds: Optional[Dict[str, Optional[int]]] = None,
+    global_seed: Optional[int] = None,
+) -> Dict[str, MIDITrack]:
+    """
+    Generate harmony, drums, bass, melody for an existing plan (no file I/O).
+    Returns stem name -> MIDITrack (lowercase keys).
+    """
+    tracks: Dict[str, MIDITrack] = {}
+
+    if config.instruments.harmony.enabled:
+        harmony_track = harmony.generate_harmony(
+            plan,
+            voicing=config.instruments.harmony.voicing or "block",
+        )
+        harmony_track = postprocess_track(
+            harmony_track,
+            plan,
+            config,
+            "harmony",
+            humanize=humanize,
+            snap_chord_tones=False,
+        )
+        tracks["harmony"] = harmony_track
+
+    if config.instruments.drums.enabled:
+        drums_track = drums.generate_drums(
+            plan,
+            config,
+            device=device,
+            require_model=require_models,
+        )
+        drums_track = postprocess_track(
+            drums_track,
+            plan,
+            config,
+            "drums",
+            humanize=humanize,
+        )
+        tracks["drums"] = drums_track
+
+    if config.instruments.bass.enabled:
+        bass_track = bass.generate_bass(
+            plan,
+            config,
+            device=device,
+            require_model=require_models,
+        )
+        bass_track = postprocess_track(
+            bass_track,
+            plan,
+            config,
+            "bass",
+            humanize=humanize,
+            snap_chord_tones=True,
+            snap_beats=[1.0, 3.0],
+        )
+        tracks["bass"] = bass_track
+
+    if config.instruments.melody.enabled:
+        melody_seed = _seed_for(per_stem_seeds, "melody", global_seed)
+        if melody_seed is not None:
+            random.seed(melody_seed)
+        melody_track = melody.generate_melody(
+            plan,
+            config,
+            device=device,
+            seed=melody_seed,
+            require_model=require_models,
+        )
+        melody_track = postprocess_track(
+            melody_track,
+            plan,
+            config,
+            "melody",
+            humanize=humanize,
+            snap_chord_tones=True,
+            snap_beats=[1.0, 3.0],
+        )
+        tracks["melody"] = melody_track
+
+    return tracks
+
+
 def _seed_for(per_stem_seeds: Optional[Dict[str, Optional[int]]], name: str, global_seed: Optional[int]) -> Optional[int]:
     """Resolve seed for an instrument: per-stem override or global."""
     if per_stem_seeds and name in per_stem_seeds:
